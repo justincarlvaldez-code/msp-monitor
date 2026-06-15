@@ -31,4 +31,4 @@ while True:
         except requests.exceptions.ConnectionError:
             print("❌ Backend API is currently offline. Ensure main.py is actively running.")
             
-    time.sleep(4)  # Runs validation sweeps every 4 seconds
+    time.sleep(4)  # Runs every 4 seconds
