@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>MSP Operations Center</title>
+    <style>
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background-color: #0f172a; color: #e2e8f0; margin: 20px; }
+        h1 { color: #38bdf8; border-bottom: 2px solid #1e293b; padding-bottom: 10px; }
+        .dashboard-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 30px; margin-top: 20px; }
+        .card { background-color: #1e293b; padding: 20px; border-radius: 8px; box-shadow: 0 4px 6px -1px rgba(0,0,0,0.3); }
+        h2 { margin-top: 0; color: #94a3b8; font-size: 1.2rem; text-transform: uppercase; letter-spacing: 0.05em; }
+        .server-row, .ticket-row { display: flex; justify-content: space-between; align-items: center; padding: 12px; background: #0f172a; margin-bottom: 10px; border-radius: 6px; }
+        .status-badge { padding: 4px 8px; border-radius: 4px; font-size: 0.85rem; font-weight: bold; }
+        .status-online { background-color: #16a34a; color: white; }
+        .status-warning { background-color: #dc2626; color: white; }
+        .btn-resolve { background-color: #0284c7; color: white; border: none; padding: 6px 12px; border-radius: 4px; cursor: pointer; transition: 0.2s; }
+        .btn-resolve:hover { background-color: #0369a1; }
+    </style>
+</head>
+<body>
+
+    <h1>⚡ MSP Command & Control Dashboard</h1>
+    
+    <div class="dashboard-grid">
+        <!-- Infrastructure Management Grid -->
+        <div class="card">
+            <h2>🖥️ Managed Infrastructure Nodes</h2>
+            <div id="servers-container">Loading server logs...</div>
+        </div>
+
+        <!-- Incidents and Ticketing -->
+        <div class="card">
+            <h2>🎫 Active Incident Tickets</h2>
+            <div id="tickets-container">No active outages logged.</div>
+        </div>
+    </div>
+
+    <script>
+        const API_URL = "http://127.0.0.1:8000/api";
+
+        async function fetchData() {
+            try {
+                // Fetch Systems Infrastructure Status
+                const resServers = await fetch(`${API_URL}/servers`);
+                const servers = await resServers.json();
+                let serverHTML = '';
+                servers.forEach(s => {
+                    const badgeClass = s.cpu > 85 ? 'status-warning' : 'status-online';
+                    serverHTML += `
+                        <div class="server-row">
+                            <strong>${s.name}</strong>
+                            <span>CPU: ${s.cpu}% | RAM: ${s.memory}%</span>
+                            <span class="status-badge ${badgeClass}">${s.status}</span>
+                        </div>`;
+                });
+                document.getElementById('servers-container').innerHTML = serverHTML;
+
+                // Fetch Incident Queue Data
+                const resTickets = await fetch(`${API_URL}/tickets`);
+                const tickets = await resTickets.json();
+                let ticketHTML = '';
+                if(tickets.length === 0) {
+                    ticketHTML = '<p style="color: #475569;">System healthy. Zero tickets open.</p>';
+                } else {
+                    tickets.forEach(t => {
+                        ticketHTML += `
+                            <div class="ticket-row">
+                                <span style="font-size: 0.9rem; max-width: 70%;">${t.description}</span>
+                                <button class="btn-resolve" onclick="resolveTicket(${t.id})">Resolve</button>
+                            </div>`;
+                    });
+                }
+                document.getElementById('tickets-container').innerHTML = ticketHTML;
+
+            } catch (err) {
+                console.log("Polling error:", err);
+            }
+        }
+
+        async function resolveTicket(id) {
+            await fetch(`${API_URL}/tickets/${id}/resolve`, { method: 'POST' });
+            fetchData();
+        }
+
+        // Live Poll interval: Updates user interface UI metrics every 2 seconds
+        setInterval(fetchData, 2000);
+        fetchData();
+    </script>
+</body>
+</html>
